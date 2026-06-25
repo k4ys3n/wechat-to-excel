@@ -145,6 +145,107 @@
 
       return result;
     }
+
+    // === Task 3: 预览确认区 + 手动修正 ===
+    let currentRecord = null;
+    let allRecords = [];
+
+    // 加载今日已有记录 — Task 4 将实现 localStorage 持久化
+    // const today = new Date().toISOString().slice(0, 10);
+    // const saved = localStorage.getItem('records_' + today);
+    // if (saved) {
+    //   allRecords = JSON.parse(saved);
+    //   renderRecordList();
+    // }
+
+    document.getElementById('parseBtn').addEventListener('click', () => {
+      const text = document.getElementById('inputBox').value.trim();
+      const errorEl = document.getElementById('error');
+      const previewEl = document.getElementById('preview');
+
+      errorEl.classList.remove('show');
+      previewEl.style.display = 'none';
+
+      if (!text) {
+        errorEl.textContent = '请先粘贴微信消息';
+        errorEl.classList.add('show');
+        return;
+      }
+
+      const r = parseMessage(text);
+      if (!r) {
+        errorEl.textContent = '未能识别网点，请检查消息内容';
+        errorEl.classList.add('show');
+        return;
+      }
+
+      // 手动修正 — 网点
+      let outletHTML = r.outlet;
+      if (!OUTLETS.includes(r.outlet)) {
+        const options = OUTLETS.map(o => `<option value="${o}" ${o===r.outlet?'selected':''}>${o}</option>`).join('');
+        outletHTML = `<select id="manualOutlet">${options}</select>`;
+      }
+
+      // 手动修正 — sheet
+      let sheetHTML = r.sheet || '无法识别';
+      if (!r.sheet) {
+        sheetHTML = `<select id="manualSheet">
+          <option value="龙游（普+定）">龙游（普+定）</option>
+          <option value="龙游-精走">龙游-精走</option>
+        </select>`;
+      }
+
+      currentRecord = r;
+
+      previewEl.innerHTML = `
+        <strong>网点：</strong>${outletHTML}<br>
+        <strong>Sheet：</strong>${sheetHTML}<br>
+        <strong>外拓时间：</strong>${r.time || '未识别'}<br>
+        <strong>外拓地点：</strong>${r.location || '未识别'}<br>
+        <strong>方式：</strong>${r.method || '未识别'}<br>
+        <strong>单页发放：</strong>${r.flyers} 张<br>
+        <strong>意向客户数：</strong>${r.households} 户<br>
+        <strong>意向金额：</strong>${r.amount} 万<br>
+        <button id="confirmBtn" style="margin-top:10px;">确认添加</button>
+        <button id="cancelBtn" class="secondary" style="margin-top:8px;">取消</button>
+      `;
+      previewEl.style.display = 'block';
+
+      document.getElementById('confirmBtn').addEventListener('click', confirmRecord);
+      document.getElementById('cancelBtn').addEventListener('click', () => {
+        previewEl.style.display = 'none';
+        currentRecord = null;
+      });
+    });
+
+    function confirmRecord() {
+      if (!currentRecord) return;
+
+      // 读取手动修正值
+      const manualOutlet = document.getElementById('manualOutlet');
+      const manualSheet = document.getElementById('manualSheet');
+
+      if (manualOutlet) currentRecord.outlet = manualOutlet.value;
+      if (manualSheet) currentRecord.sheet = manualSheet.value;
+
+      // 重新根据 sheet 确定 method 列写入值
+      if (currentRecord.sheet === '龙游-精走') {
+        currentRecord.method = '精访';
+      } else {
+        currentRecord.method = currentRecord.method || '走访';
+      }
+
+      allRecords.push(currentRecord);
+      saveRecords();
+      renderRecordList();
+
+      document.getElementById('preview').style.display = 'none';
+      document.getElementById('inputBox').value = '';
+      currentRecord = null;
+    }
+
+    function saveRecords() { /* Task 4 will implement */ }
+    function renderRecordList() { /* Task 4 will implement */ }
   </script>
 </body>
 </html>
