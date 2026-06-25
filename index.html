@@ -386,6 +386,7 @@
         const isJingZou = sheetName.includes('精走');
         const outletRows = isJingZou ? JINGZOU_OUTLET_ROWS : PU_DING_OUTLET_ROWS;
         const hejiRow = isJingZou ? JINGZOU_HEJI_ROW : PU_DING_HEJI_ROW;
+        const rowsPerOutlet = isJingZou ? 1 : PU_DING_ROWS_PER_OUTLET;
 
         // 按网点分组
         const outletGroups = {};
@@ -397,7 +398,13 @@
         // 跟踪每个网点用了多少额外行（用于动态扩容 + 合计行移位）
         const extraRowsByOutlet = {};
 
-        for (const [outlet, outletRecords] of Object.entries(outletGroups)) {
+        const sortedOutlets = Object.entries(outletGroups).sort((a, b) => {
+          const rowA = outletRows[a[0]] || 0;
+          const rowB = outletRows[b[0]] || 0;
+          return rowB - rowA;
+        });
+
+        for (const [outlet, outletRecords] of sortedOutlets) {
           const baseRow = outletRows[outlet];
           if (baseRow === undefined) continue;
 
@@ -406,14 +413,14 @@
             const rec = outletRecords[idx];
             let targetRow;
 
-            if (idx < PU_DING_ROWS_PER_OUTLET) {
+            if (idx < rowsPerOutlet) {
               // 使用预分配槽位
               targetRow = baseRow + idx;
               setCell(ws, targetRow, 0, outlet);  // A: 网点
               setCell(ws, targetRow, 4, rec.method || '走访'); // E: 方式
             } else {
               // 动态扩容：插入新行
-              const insertAfter = baseRow + PU_DING_ROWS_PER_OUTLET - 1
+              const insertAfter = baseRow + rowsPerOutlet - 1
                                 + (extraRowsByOutlet[outlet] || 0);
               targetRow = insertAfter + 1;
 
