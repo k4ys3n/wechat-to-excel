@@ -79,7 +79,72 @@
 
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script>
-    // Task 2-6 在此填充
+    // === Task 2: 解析引擎 ===
+    const OUTLETS = ['兴龙南路','小南海','太平路','横山','大众','湖镇','塔石','詹家','模环'];
+
+    function matchOutlet(text) {
+      for (const o of OUTLETS) {
+        if (text.includes(o)) return o;
+      }
+      return null;
+    }
+
+    function parseMessage(text) {
+      const result = {};
+
+      // 网点
+      result.outlet = matchOutlet(text);
+
+      // 方式 + sheet 路由
+      if (/精走|精访/.test(text)) {
+        result.method = '精访';
+        result.sheet = '龙游-精走';
+      } else if (/普访|走访/.test(text)) {
+        result.method = '走访';
+        result.sheet = '龙游（普+定）';
+      } else {
+        result.method = null;
+        result.sheet = null;
+      }
+
+      // 时间: HH:MM-HH:MM 或 HH:MM~HH:MM
+      const timeMatch = text.match(/(\d{1,2}:\d{2})\s*[-~]\s*(\d{1,2}:\d{2})/);
+      result.time = timeMatch ? `${timeMatch[1]}-${timeMatch[2]}` : '';
+
+      // 地点
+      const locMatch = text.match(/地点[：:]\s*(.+)/);
+      result.location = locMatch ? locMatch[1].trim() : '';
+
+      // 单页发放
+      const flyerMatch = text.match(/发放[：:]\s*(\d+)/);
+      result.flyers = flyerMatch ? parseInt(flyerMatch[1]) : 0;
+
+      // 成效 — 余额
+      const yueMatch = text.match(/余额\s*(\d+)\s*户[,，]\s*资金\s*(\d+)\s*万/);
+      const yueHH = yueMatch ? parseInt(yueMatch[1]) : 0;
+      const yueAmount = yueMatch ? parseInt(yueMatch[2]) : 0;
+
+      // 成效 — 理财
+      const licaiMatch = text.match(/理财\s*(\d+)\s*户[,，]\s*资金\s*(\d+)\s*万/);
+      const licaiHH = licaiMatch ? parseInt(licaiMatch[1]) : 0;
+      const licaiAmount = licaiMatch ? parseInt(licaiMatch[2]) : 0;
+
+      // 成效 — 保险
+      const baoxianMatch = text.match(/保险\s*(\d+)\s*户[,，]\s*资金\s*(\d+)\s*万/);
+      const baoxianHH = baoxianMatch ? parseInt(baoxianMatch[1]) : 0;
+      const baoxianAmount = baoxianMatch ? parseInt(baoxianMatch[2]) : 0;
+
+      result.households = yueHH + licaiHH + baoxianHH;
+      result.amount = yueAmount + licaiAmount + baoxianAmount;
+
+      result.raw = text;
+      result.timestamp = Date.now();
+
+      // 验证：至少要有网点才能算有效解析
+      if (!result.outlet) return null;
+
+      return result;
+    }
   </script>
 </body>
 </html>
