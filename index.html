@@ -150,13 +150,13 @@
     let currentRecord = null;
     let allRecords = [];
 
-    // 加载今日已有记录 — Task 4 将实现 localStorage 持久化
-    // const today = new Date().toISOString().slice(0, 10);
-    // const saved = localStorage.getItem('records_' + today);
-    // if (saved) {
-    //   allRecords = JSON.parse(saved);
-    //   renderRecordList();
-    // }
+    // 加载今日已有记录
+    const today = new Date().toISOString().slice(0, 10);
+    const saved = localStorage.getItem('records_' + today);
+    if (saved) {
+      allRecords = JSON.parse(saved);
+      renderRecordList();
+    }
 
     document.getElementById('parseBtn').addEventListener('click', () => {
       const text = document.getElementById('inputBox').value.trim();
@@ -244,8 +244,58 @@
       currentRecord = null;
     }
 
-    function saveRecords() { /* Task 4 will implement */ }
-    function renderRecordList() { /* Task 4 will implement */ }
+    function saveRecords() {
+      localStorage.setItem('records_' + today, JSON.stringify(allRecords));
+    }
+
+    function deleteRecord(index) {
+      allRecords.splice(index, 1);
+      saveRecords();
+      renderRecordList();
+    }
+
+    function renderRecordList() {
+      const listEl = document.getElementById('recordList');
+      const summaryEl = document.getElementById('summary');
+      const sectionEl = document.getElementById('recordSection');
+
+      if (allRecords.length === 0) {
+        sectionEl.style.display = 'none';
+        return;
+      }
+
+      sectionEl.style.display = 'block';
+
+      listEl.innerHTML = allRecords.map((r, i) => `
+        <div class="record-item">
+          <div>
+            <strong>${r.outlet}</strong> | ${r.method} | ${r.sheet}<br>
+            ${r.time} | ${r.location}<br>
+            单页 ${r.flyers} 张 | ${r.households} 户 | ${r.amount} 万
+          </div>
+          <button class="delete-btn" onclick="deleteRecord(${i})">&times;</button>
+        </div>
+      `).join('');
+
+      const totalFlyers = allRecords.reduce((s, r) => s + r.flyers, 0);
+      const totalHH = allRecords.reduce((s, r) => s + r.households, 0);
+      const totalAmount = allRecords.reduce((s, r) => s + r.amount, 0);
+
+      summaryEl.innerHTML = `
+        共 <strong>${allRecords.length}</strong> 场 |
+        单页 <strong>${totalFlyers}</strong> 张 |
+        意向客户 <strong>${totalHH}</strong> 户 |
+        意向金额 <strong>${totalAmount}</strong> 万
+      `;
+    }
+
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      if (confirm('确认清空今日全部记录？此操作不可恢复。')) {
+        allRecords = [];
+        saveRecords();
+        renderRecordList();
+      }
+    });
   </script>
 </body>
 </html>
