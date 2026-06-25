@@ -296,6 +296,189 @@
         renderRecordList();
       }
     });
+
+    // === Task 5: Excel 导出引擎 ===
+
+    // 网点 → 在模板中的起始行号（0-indexed）
+    // 龙游（普+定）sheet 网点位置：
+    const PU_DING_OUTLET_ROWS = {
+      '横山': 3, '大众': 6, '湖镇': 9, '塔石': 12,
+      '小南海': 15, '詹家': 18, '兴龙南路': 21, '太平路': 24, '模环': 27
+    };
+    const PU_DING_HEJI_ROW = 30;
+    const PU_DING_ROWS_PER_OUTLET = 3;
+
+    // 龙游-精走 sheet 网点位置：
+    const JINGZOU_OUTLET_ROWS = {
+      '横山': 3, '大众': 4, '湖镇': 5, '塔石': 6,
+      '小南海': 7, '詹家': 8, '兴龙南路': 9, '太平路': 10, '模环': 11
+    };
+    const JINGZOU_HEJI_ROW = 12;
+
+    // 设置单元格值
+    function setCell(ws, row, col, value) {
+      const addr = XLSX.utils.encode_cell({ r: row, c: col });
+      ws[addr] = { t: typeof value === 'number' ? 'n' : 's', v: value };
+    }
+
+    // 插入一行（将下方所有行下移，更新合并单元格）
+    function insertSheetRow(ws, rowNum) {
+      const newWS = {};
+      for (const [addr, cell] of Object.entries(ws)) {
+        if (addr.startsWith('!')) {
+          if (addr === '!ref') continue; // 让 SheetJS 重算范围
+          newWS[addr] = cell;
+          continue;
+        }
+        const decoded = XLSX.utils.decode_cell(addr);
+        if (decoded.r >= rowNum) {
+          decoded.r += 1;
+        }
+        newWS[XLSX.utils.encode_cell(decoded)] = cell;
+      }
+      // 更新 sheet 引用
+      Object.keys(ws).forEach(k => delete ws[k]);
+      Object.assign(ws, newWS);
+
+      // 更新合并单元格
+      if (ws['!merges']) {
+        ws['!merges'] = ws['!merges'].map(m => {
+          if (m.s.r >= rowNum) return { ...m, s: { ...m.s, r: m.s.r + 1 }, e: { ...m.e, r: m.e.r + 1 } };
+          if (m.e.r >= rowNum) return { ...m, e: { ...m.e, r: m.e.r + 1 } };
+          return m;
+        });
+      }
+    }
+
+    // 更新标题中的日期
+    function updateSheetTitle(ws, dateStr) {
+      const A1 = ws['A1'];
+      if (A1 && A1.v) {
+        A1.v = A1.v.replace(/（.*?）/, `（${dateStr}）`);
+      }
+    }
+
+    document.getElementById('exportBtn').addEventListener('click', exportToExcel);
+
+    async function exportToExcel() {
+      if (allRecords.length === 0) {
+        alert('今日没有记录，请先添加');
+        return;
+      }
+
+      // 加载空模板
+      const resp = await fetch('铺面走访情况通报工作日.xls');
+      const buffer = await resp.arrayBuffer();
+      const wb = XLSX.read(buffer, { type: 'array' });
+
+      // 按 sheet 分组记录
+      const sheetGroups = {};
+      for (const r of allRecords) {
+        const key = r.sheet;
+        if (!sheetGroups[key]) sheetGroups[key] = [];
+        sheetGroups[key].push(r);
+      }
+
+      for (const [sheetName, records] of Object.entries(sheetGroups)) {
+        const ws = wb.Sheets[sheetName];
+        if (!ws) continue;
+
+        const isJingZou = sheetName.includes('精走');
+        const outletRows = isJingZou ? JINGZOU_OUTLET_ROWS : PU_DING_OUTLET_ROWS;
+        const hejiRow = isJingZou ? JINGZOU_HEJI_ROW : PU_DING_HEJI_ROW;
+
+        // 按网点分组
+        const outletGroups = {};
+        for (const r of records) {
+          if (!outletGroups[r.outlet]) outletGroups[r.outlet] = [];
+          outletGroups[r.outlet].push(r);
+        }
+
+        // 跟踪每个网点用了多少额外行（用于动态扩容 + 合计行移位）
+        const extraRowsByOutlet = {};
+
+        for (const [outlet, outletRecords] of Object.entries(outletGroups)) {
+          const baseRow = outletRows[outlet];
+          if (baseRow === undefined) continue;
+
+          // 对每条记录，填入槽位
+          for (let idx = 0; idx < outletRecords.length; idx++) {
+            const rec = outletRecords[idx];
+            let targetRow;
+
+            if (idx < PU_DING_ROWS_PER_OUTLET) {
+              // 使用预分配槽位
+              targetRow = baseRow + idx;
+              setCell(ws, targetRow, 0, outlet);  // A: 网点
+              setCell(ws, targetRow, 4, rec.method || '走访'); // E: 方式
+            } else {
+              // 动态扩容：插入新行
+              const insertAfter = baseRow + PU_DING_ROWS_PER_OUTLET - 1
+                                + (extraRowsByOutlet[outlet] || 0);
+              targetRow = insertAfter + 1;
+
+              // 在 sheet 中插入一行
+              insertSheetRow(ws, targetRow);
+
+              // 继承上一行的方式列默认值
+              setCell(ws, targetRow, 0, outlet);
+              setCell(ws, targetRow, 4, rec.method || '走访');
+
+              if (!extraRowsByOutlet[outlet]) extraRowsByOutlet[outlet] = 0;
+              extraRowsByOutlet[outlet]++;
+
+              // 合计行号下移（因 insertSheetRow 已将所有 >= targetRow 的行下移）
+            }
+
+            // 填写数据列
+            setCell(ws, targetRow, 1, 1);                    // B: 宣传场次
+            setCell(ws, targetRow, 2, rec.time || '');        // C: 外拓时间
+            setCell(ws, targetRow, 3, rec.location || '');    // D: 外拓地点
+            setCell(ws, targetRow, 5, rec.flyers || 0);       // F: 单页发放
+            setCell(ws, targetRow, 6, rec.households || 0);   // G: 意向客户数
+            setCell(ws, targetRow, 7, rec.amount || 0);       // H: 意向金额
+          }
+        }
+
+        // 重算合计行 — 找到实际的合计行（原始位置 + 总插入行数）
+        const totalExtra = Object.values(extraRowsByOutlet).reduce((a, b) => a + b, 0);
+        const actualHejiRow = hejiRow + totalExtra;
+
+        // 计算合计
+        let sumField = 0, sumFlyers = 0, sumHH = 0, sumAmount = 0;
+        for (const records of Object.values(outletGroups)) {
+          sumField += records.length;
+          for (const r of records) {
+            sumFlyers += (r.flyers || 0);
+            sumHH += (r.households || 0);
+            sumAmount += (r.amount || 0);
+          }
+        }
+
+        setCell(ws, actualHejiRow, 1, sumField);
+        setCell(ws, actualHejiRow, 5, sumFlyers);
+        setCell(ws, actualHejiRow, 6, sumHH);
+        setCell(ws, actualHejiRow, 7, sumAmount);
+
+        // 更新标题日期
+        const month = today.slice(5, 7).replace(/^0/, '');
+        const day = today.slice(8, 10).replace(/^0/, '');
+        const dateStr = `${month}月${day}日`;
+        updateSheetTitle(ws, dateStr);
+      }
+
+      // 下载
+      const outData = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      const blob = new Blob([outData], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `外拓宣传通报_${today}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
   </script>
 </body>
 </html>
