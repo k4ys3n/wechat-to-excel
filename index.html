@@ -101,10 +101,10 @@
         result.sheet = '龙游-精走';
       } else if (/定点/.test(text)) {
         result.method = '定点';
-        result.sheet = '龙游（普+定）';
+        result.sheet = '龙游 （普+定）';
       } else if (/普访|走访/.test(text)) {
         result.method = '走访';
-        result.sheet = '龙游（普+定）';
+        result.sheet = '龙游 （普+定）';
       } else {
         result.method = null;
         result.sheet = null;
@@ -193,7 +193,7 @@
       let sheetHTML = r.sheet || '无法识别';
       if (!r.sheet) {
         sheetHTML = `<select id="manualSheet">
-          <option value="龙游（普+定）">龙游（普+定）</option>
+          <option value="龙游 （普+定）">龙游 （普+定）</option>
           <option value="龙游-精走">龙游-精走</option>
         </select>`;
       }
@@ -235,7 +235,7 @@
       if (currentRecord.sheet === '龙游-精走') {
         currentRecord.method = currentRecord.method || '精访';
       } else {
-        // 龙游（普+定）：保留识别到的走访/定点，兜底为走访
+        // 龙游 （普+定）：保留识别到的走访/定点，兜底为走访
         currentRecord.method = currentRecord.method || '走访';
       }
 
@@ -304,7 +304,7 @@
     // === Task 5: Excel 导出引擎 ===
 
     // 网点 → 在模板中的起始行号（0-indexed）
-    // 龙游（普+定）sheet 网点位置：
+    // 龙游 （普+定）sheet 网点位置：
     const PU_DING_OUTLET_ROWS = {
       '横山': 3, '大众': 6, '湖镇': 9, '塔石': 12,
       '小南海': 15, '詹家': 18, '兴龙南路': 21, '太平路': 24, '模环': 27
