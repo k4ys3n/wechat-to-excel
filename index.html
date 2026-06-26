@@ -391,6 +391,9 @@
         const ws = wb.Sheets[sheetName];
         if (!ws) continue;
 
+        // 清除模板中的合并单元格信息，避免写入冲突
+        if (ws['!merges']) ws['!merges'] = [];
+
         const isJingZou = sheetName.includes('精走');
         const outletRows = isJingZou ? JINGZOU_OUTLET_ROWS : PU_DING_OUTLET_ROWS;
         const hejiRow = isJingZou ? JINGZOU_HEJI_ROW : PU_DING_HEJI_ROW;
@@ -424,8 +427,11 @@
             if (idx < rowsPerOutlet) {
               // 使用预分配槽位
               targetRow = baseRow + idx;
-              setCell(ws, targetRow, 0, outlet);  // A: 网点
-              setCell(ws, targetRow, 4, rec.method || '走访'); // E: 方式
+              const refA = XLSX.utils.encode_cell({r: targetRow, c: 0});
+              const refE = XLSX.utils.encode_cell({r: targetRow, c: 4});
+              delete ws[refA]; delete ws[refE];
+              ws[refA] = {t:'s', v: outlet};
+              ws[refE] = {t:'s', v: rec.method || '走访'};
             } else {
               // 动态扩容：插入新行
               const insertAfter = baseRow + rowsPerOutlet - 1
@@ -436,8 +442,11 @@
               insertSheetRow(ws, targetRow);
 
               // 继承上一行的方式列默认值
-              setCell(ws, targetRow, 0, outlet);
-              setCell(ws, targetRow, 4, rec.method || '走访');
+              const refA2 = XLSX.utils.encode_cell({r: targetRow, c: 0});
+              const refE2 = XLSX.utils.encode_cell({r: targetRow, c: 4});
+              delete ws[refA2]; delete ws[refE2];
+              ws[refA2] = {t:'s', v: outlet};
+              ws[refE2] = {t:'s', v: rec.method || '走访'};
 
               if (!extraRowsByOutlet[outlet]) extraRowsByOutlet[outlet] = 0;
               extraRowsByOutlet[outlet]++;
@@ -445,13 +454,21 @@
               // 合计行号下移（因 insertSheetRow 已将所有 >= targetRow 的行下移）
             }
 
-            // 填写数据列
-            setCell(ws, targetRow, 1, 1);                    // B: 宣传场次
-            setCell(ws, targetRow, 2, rec.time || '');        // C: 外拓时间
-            setCell(ws, targetRow, 3, rec.location || '');    // D: 外拓地点
-            setCell(ws, targetRow, 5, rec.flyers || 0);       // F: 单页发放
-            setCell(ws, targetRow, 6, rec.households || 0);   // G: 意向客户数
-            setCell(ws, targetRow, 7, rec.amount || 0);       // H: 意向金额
+            // 填写数据列（先删除旧单元格再写入，避免模板残留干扰）
+            const cellRef_B = XLSX.utils.encode_cell({r: targetRow, c: 1});
+            const cellRef_C = XLSX.utils.encode_cell({r: targetRow, c: 2});
+            const cellRef_D = XLSX.utils.encode_cell({r: targetRow, c: 3});
+            const cellRef_F = XLSX.utils.encode_cell({r: targetRow, c: 5});
+            const cellRef_G = XLSX.utils.encode_cell({r: targetRow, c: 6});
+            const cellRef_H = XLSX.utils.encode_cell({r: targetRow, c: 7});
+            delete ws[cellRef_B]; delete ws[cellRef_C]; delete ws[cellRef_D];
+            delete ws[cellRef_F]; delete ws[cellRef_G]; delete ws[cellRef_H];
+            ws[cellRef_B] = {t:'n', v:1};
+            ws[cellRef_C] = {t:'s', v: rec.time || ''};
+            ws[cellRef_D] = {t:'s', v: rec.location || ''};
+            ws[cellRef_F] = {t:'n', v: rec.flyers || 0};
+            ws[cellRef_G] = {t:'n', v: rec.households || 0};
+            ws[cellRef_H] = {t:'n', v: rec.amount || 0};
           }
         }
 
