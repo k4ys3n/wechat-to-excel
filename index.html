@@ -110,30 +110,30 @@
         result.sheet = null;
       }
 
-      // 时间: HH:MM-HH:MM 或 HH:MM~HH:MM
-      const timeMatch = text.match(/(\d{1,2}:\d{2})\s*[-~]\s*(\d{1,2}:\d{2})/);
-      result.time = timeMatch ? `${timeMatch[1]}-${timeMatch[2]}` : '';
+      // 时间: 兼容全角冒号、em dash、波浪号、空格
+      const timeMatch = text.match(/(\d{1,2}[:：]\d{2})\s*[-~—～]\s*(\d{1,2}[:：]\d{2})/);
+      result.time = timeMatch ? `${timeMatch[1].replace(/：/g,':')}-${timeMatch[2].replace(/：/g,':')}` : '';
 
-      // 地点
-      const locMatch = text.match(/地点[：:]\s*(.+)/);
+      // 地点: 兼容中英文冒号、前导空格
+      const locMatch = text.match(/地点\s*[：:]\s*(.+)/);
       result.location = locMatch ? locMatch[1].trim() : '';
 
-      // 单页发放
-      const flyerMatch = text.match(/发放[：:]\s*(\d+)/);
+      // 单页发放: 兼容"单页发放"或"发放"
+      const flyerMatch = text.match(/(?:单页\s*)?发放\s*[：:]\s*(\d+)/);
       result.flyers = flyerMatch ? parseInt(flyerMatch[1]) : 0;
 
       // 成效 — 余额
-      const yueMatch = text.match(/余额\s*(\d+)\s*户[,，]\s*资金\s*(\d+)\s*万/);
+      const yueMatch = text.match(/余额\s*(\d+)\s*户\s*[,，]?\s*资金\s*(\d+)\s*万/);
       const yueHH = yueMatch ? parseInt(yueMatch[1]) : 0;
       const yueAmount = yueMatch ? parseInt(yueMatch[2]) : 0;
 
       // 成效 — 理财
-      const licaiMatch = text.match(/理财\s*(\d+)\s*户[,，]\s*资金\s*(\d+)\s*万/);
+      const licaiMatch = text.match(/理财\s*(\d+)\s*户\s*[,，]?\s*资金\s*(\d+)\s*万/);
       const licaiHH = licaiMatch ? parseInt(licaiMatch[1]) : 0;
       const licaiAmount = licaiMatch ? parseInt(licaiMatch[2]) : 0;
 
       // 成效 — 保险
-      const baoxianMatch = text.match(/保险\s*(\d+)\s*户[,，]\s*资金\s*(\d+)\s*万/);
+      const baoxianMatch = text.match(/保险\s*(\d+)\s*户\s*[,，]?\s*资金\s*(\d+)\s*万/);
       const baoxianHH = baoxianMatch ? parseInt(baoxianMatch[1]) : 0;
       const baoxianAmount = baoxianMatch ? parseInt(baoxianMatch[2]) : 0;
 
