@@ -419,6 +419,8 @@
           const baseRow = outletRows[outlet];
           if (baseRow === undefined) continue;
 
+          const totalSessions = outletRecords.length;
+
           // 对每条记录，填入槽位
           for (let idx = 0; idx < outletRecords.length; idx++) {
             const rec = outletRecords[idx];
@@ -427,48 +429,40 @@
             if (idx < rowsPerOutlet) {
               // 使用预分配槽位
               targetRow = baseRow + idx;
-              const refA = XLSX.utils.encode_cell({r: targetRow, c: 0});
-              const refE = XLSX.utils.encode_cell({r: targetRow, c: 4});
-              delete ws[refA]; delete ws[refE];
-              ws[refA] = {t:'s', v: outlet};
-              ws[refE] = {t:'s', v: rec.method || '走访'};
             } else {
               // 动态扩容：插入新行
               const insertAfter = baseRow + rowsPerOutlet - 1
                                 + (extraRowsByOutlet[outlet] || 0);
               targetRow = insertAfter + 1;
-
-              // 在 sheet 中插入一行
               insertSheetRow(ws, targetRow);
-
-              // 继承上一行的方式列默认值
-              const refA2 = XLSX.utils.encode_cell({r: targetRow, c: 0});
-              const refE2 = XLSX.utils.encode_cell({r: targetRow, c: 4});
-              delete ws[refA2]; delete ws[refE2];
-              ws[refA2] = {t:'s', v: outlet};
-              ws[refE2] = {t:'s', v: rec.method || '走访'};
-
               if (!extraRowsByOutlet[outlet]) extraRowsByOutlet[outlet] = 0;
               extraRowsByOutlet[outlet]++;
-
-              // 合计行号下移（因 insertSheetRow 已将所有 >= targetRow 的行下移）
             }
 
-            // 填写数据列（先删除旧单元格再写入，避免模板残留干扰）
-            const cellRef_B = XLSX.utils.encode_cell({r: targetRow, c: 1});
-            const cellRef_C = XLSX.utils.encode_cell({r: targetRow, c: 2});
-            const cellRef_D = XLSX.utils.encode_cell({r: targetRow, c: 3});
-            const cellRef_F = XLSX.utils.encode_cell({r: targetRow, c: 5});
-            const cellRef_G = XLSX.utils.encode_cell({r: targetRow, c: 6});
-            const cellRef_H = XLSX.utils.encode_cell({r: targetRow, c: 7});
-            delete ws[cellRef_B]; delete ws[cellRef_C]; delete ws[cellRef_D];
-            delete ws[cellRef_F]; delete ws[cellRef_G]; delete ws[cellRef_H];
-            ws[cellRef_B] = {t:'n', v:1};
-            ws[cellRef_C] = {t:'s', v: rec.time || ''};
-            ws[cellRef_D] = {t:'s', v: rec.location || ''};
-            ws[cellRef_F] = {t:'n', v: rec.flyers || 0};
-            ws[cellRef_G] = {t:'n', v: rec.households || 0};
-            ws[cellRef_H] = {t:'n', v: rec.amount || 0};
+            // 写入 session 数据列 (C-H) — 每条记录都写
+            const refC = XLSX.utils.encode_cell({r: targetRow, c: 2});
+            const refD = XLSX.utils.encode_cell({r: targetRow, c: 3});
+            const refE = XLSX.utils.encode_cell({r: targetRow, c: 4});
+            const refF = XLSX.utils.encode_cell({r: targetRow, c: 5});
+            const refG = XLSX.utils.encode_cell({r: targetRow, c: 6});
+            const refH = XLSX.utils.encode_cell({r: targetRow, c: 7});
+            delete ws[refC]; delete ws[refD]; delete ws[refE];
+            delete ws[refF]; delete ws[refG]; delete ws[refH];
+            ws[refC] = {t:'s', v: rec.time || ''};
+            ws[refD] = {t:'s', v: rec.location || ''};
+            ws[refE] = {t:'s', v: rec.method || '走访'};
+            ws[refF] = {t:'n', v: rec.flyers || 0};
+            ws[refG] = {t:'n', v: rec.households || 0};
+            ws[refH] = {t:'n', v: rec.amount || 0};
+
+            // 网点名 + 宣传场次只写在第一行
+            if (idx === 0) {
+              const refA = XLSX.utils.encode_cell({r: targetRow, c: 0});
+              const refB = XLSX.utils.encode_cell({r: targetRow, c: 1});
+              delete ws[refA]; delete ws[refB];
+              ws[refA] = {t:'s', v: outlet};
+              ws[refB] = {t:'n', v: totalSessions};
+            }
           }
         }
 
