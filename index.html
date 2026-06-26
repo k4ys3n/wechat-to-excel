@@ -99,6 +99,9 @@
       if (/精走|精访/.test(text)) {
         result.method = '精访';
         result.sheet = '龙游-精走';
+      } else if (/定点/.test(text)) {
+        result.method = '定点';
+        result.sheet = '龙游（普+定）';
       } else if (/普访|走访/.test(text)) {
         result.method = '走访';
         result.sheet = '龙游（普+定）';
@@ -230,8 +233,9 @@
 
       // 重新根据 sheet 确定 method 列写入值
       if (currentRecord.sheet === '龙游-精走') {
-        currentRecord.method = '精访';
+        currentRecord.method = currentRecord.method || '精访';
       } else {
+        // 龙游（普+定）：保留识别到的走访/定点，兜底为走访
         currentRecord.method = currentRecord.method || '走访';
       }
 
